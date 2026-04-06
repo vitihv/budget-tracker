@@ -2,8 +2,30 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Budget Tracker</title>
+<meta name="description" content="Tracker de presupuesto mensual personal">
+<meta name="theme-color" content="#1a1814">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Budget">
+<link rel="manifest" href="data:application/json,{
+  %22name%22:%22Budget+Tracker%22,
+  %22short_name%22:%22Budget%22,
+  %22description%22:%22Tracker+de+presupuesto+mensual%22,
+  %22start_url%22:%22.%22,
+  %22display%22:%22standalone%22,
+  %22background_color%22:%22%23f7f5f0%22,
+  %22theme_color%22:%22%231a1814%22,
+  %22orientation%22:%22portrait%22,
+  %22icons%22:[{
+    %22src%22:%22data:image/svg+xml,%3Csvg+xmlns='http://www.w3.org/2000/svg'+viewBox='0+0+512+512'%3E%3Crect+width='512'+height='512'+fill='%231a1814'/%3E%3Ctext+x='256'+y='330'+font-size='280'+text-anchor='middle'+fill='%23c8b97a'+font-family='serif'%3E%24%3C/text%3E%3C/svg%3E%22,
+    %22sizes%22:%22512x512%22,
+    %22type%22:%22image/svg+xml%22,
+    %22purpose%22:%22any+maskable%22
+  }]
+}">
 <link href="https://fonts.googleapis.com/css2?family=Bitter:ital,wght@0,300;0,400;0,600;1,300&family=IBM+Plex+Mono:wght@300;400;500&family=IBM+Plex+Sans:wght@300;400;500&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
@@ -36,6 +58,8 @@ body {
   color: var(--text);
   min-height: 100vh;
   font-size: 14px;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
 /* HEADER */
@@ -68,6 +92,7 @@ header {
 .sync-dot.syncing { background: #ff9800; animation: pulse 1s infinite; }
 .sync-dot.error { background: #f44336; }
 @keyframes pulse { 0%,100%{opacity:1}50%{opacity:0.3} }
+@keyframes spin { to { transform: rotate(360deg); } }
 
 .month-nav { display: flex; align-items: center; gap: 10px; }
 .month-label { font-family: 'IBM Plex Mono', monospace; font-size: 13px; min-width: 120px; text-align: center; }
@@ -211,11 +236,105 @@ header {
 .progress-fill { height: 100%; border-radius: 4px; transition: width 0.6s ease; }
 
 @media (max-width: 900px) {
-  .main { padding: 20px 16px; }
+  .main { padding: 16px; }
   .tabs { padding: 0 16px; }
-  header { padding: 16px; }
-  .stats-grid { grid-template-columns: 1fr 1fr; }
-  .charts-row { grid-template-columns: 1fr; }
+  header { padding: 12px 16px; }
+  .stats-grid { grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+  .stat-value { font-size: 22px; }
+  .charts-row { grid-template-columns: 1fr; gap: 10px; }
+  .chart-wrap { height: 160px; }
+  .config-card { max-width: 100%; }
+  .input-row { flex-wrap: wrap; }
+  .month-label { min-width: 90px; font-size: 11px; }
+  .sync-status { display: none; }
+}
+
+@media (max-width: 600px) {
+  /* HEADER */
+  header { padding: 10px 14px; gap: 8px; }
+  .logo { font-size: 16px; }
+  .header-right { gap: 8px; }
+  .month-label { min-width: 80px; font-size: 11px; }
+  .nav-btn { width: 32px; height: 32px; font-size: 16px; }
+
+  /* TABS — bigger tap targets */
+  .tabs { padding: 0; overflow-x: auto; }
+  .tab { padding: 14px 16px; font-size: 11px; flex: 1; text-align: center; white-space: nowrap; }
+
+  /* MAIN */
+  .main { padding: 12px; }
+
+  /* STATS — 2 columns, compact */
+  .stats-grid { grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+  .stat-card { padding: 14px 14px; }
+  .stat-label { font-size: 9px; letter-spacing: 1px; margin-bottom: 6px; }
+  .stat-value { font-size: 20px; }
+  .stat-sub { font-size: 10px; }
+
+  /* PROGRESS */
+  .budget-progress { margin-bottom: 14px; }
+
+  /* CHARTS */
+  .charts-row { gap: 8px; }
+  .chart-card { padding: 14px; }
+  .chart-wrap { height: 150px; }
+  .card-title { font-size: 10px; margin-bottom: 12px; }
+
+  /* TABLE → CARDS on mobile */
+  .expense-table thead { display: none; }
+  .expense-table tbody tr {
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 8px;
+    padding: 12px 14px;
+    gap: 6px;
+  }
+  .expense-table tbody tr:hover td { background: transparent; }
+  .expense-table td {
+    border: none;
+    padding: 0;
+    font-size: 13px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .expense-table td::before {
+    content: attr(data-label);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--text-muted);
+    font-weight: 600;
+  }
+  .expense-table td:first-child { font-weight: 600; font-size: 12px; }
+  .expense-table td:nth-child(4) { font-size: 16px; font-weight: 600; }
+  .expense-table td:nth-child(5),
+  .expense-table td:nth-child(6) { font-size: 11px; color: var(--text-dim); }
+  .expense-table td:last-child { justify-content: flex-end; margin-top: 4px; }
+  .expense-table .total-row {
+    background: var(--surface2);
+    border-radius: 8px;
+    border: 1px solid var(--border);
+  }
+  .expense-table .total-row td { font-size: 13px; }
+
+  /* TABLE HEADER */
+  .table-header { margin-bottom: 12px; }
+  .table-title { font-size: 18px; }
+
+  /* CONFIG */
+  .config-card { padding: 14px; }
+  .fixed-item { flex-wrap: wrap; gap: 6px; }
+  .fixed-item-amount { margin: 0 8px; }
+  .input-row { flex-direction: column; }
+  .form-row { grid-template-columns: 1fr; }
+
+  /* MODAL */
+  .modal { padding: 20px; border-radius: 16px 16px 0 0; position: fixed; bottom: 0; left: 0; right: 0; max-width: 100%; margin: 0; }
+  .modal-overlay.open { align-items: flex-end; padding: 0; }
 }
 </style>
 </head>
@@ -240,6 +359,7 @@ header {
 <div class="tabs">
   <button class="tab active" onclick="showTab('dashboard')">Dashboard</button>
   <button class="tab" onclick="showTab('expenses')">Gastos</button>
+  <button class="tab" onclick="showTab('analysis')">✦ Análisis</button>
   <button class="tab" onclick="showTab('config')">Configuración</button>
 </div>
 
@@ -300,6 +420,36 @@ header {
     </div>
   </div>
 
+  <!-- ANALYSIS -->
+  <div class="section" id="section-analysis">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+      <h2 style="font-family:'Bitter',serif;font-size:24px;font-weight:300;font-style:italic">Análisis</h2>
+      <button class="btn primary" onclick="runAnalysis()" id="analysis-btn">✦ Analizar mes</button>
+    </div>
+
+    <div id="analysis-no-key" style="display:none;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:24px;text-align:center">
+      <div style="font-size:32px;margin-bottom:12px">🔑</div>
+      <div style="font-weight:600;margin-bottom:8px">API key no configurada</div>
+      <div style="font-size:13px;color:var(--text-dim);margin-bottom:16px">Ve a Configuración → IA y añade tu Anthropic API key para usar el análisis.</div>
+      <button class="btn" onclick="showTab('config');document.querySelectorAll('.tab').forEach((t,i)=>{if(i===3)t.classList.add('active');else t.classList.remove('active')})">Ir a Configuración</button>
+    </div>
+
+    <div id="analysis-loading" style="display:none;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:40px;text-align:center">
+      <div style="display:inline-flex;align-items:center;gap:12px;color:var(--text-dim);font-family:'IBM Plex Mono',monospace;font-size:13px">
+        <div style="width:16px;height:16px;border:2px solid var(--border);border-top-color:var(--text);border-radius:50%;animation:spin 0.8s linear infinite"></div>
+        Analizando tus gastos...
+      </div>
+    </div>
+
+    <div id="analysis-result" style="display:none;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:24px">
+      <div style="font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--text-muted);font-family:'IBM Plex Mono',monospace;margin-bottom:16px" id="analysis-month-label"></div>
+      <div id="analysis-content" style="font-size:14px;line-height:1.7;white-space:pre-wrap;color:var(--text)"></div>
+      <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--border);font-size:11px;color:var(--text-muted);font-family:'IBM Plex Mono',monospace" id="analysis-meta"></div>
+    </div>
+
+    <div id="analysis-error" style="display:none;background:var(--red-light);border:1px solid var(--red);border-radius:10px;padding:20px;color:var(--red);font-size:13px"></div>
+  </div>
+
   <!-- CONFIG -->
   <div class="section" id="section-config">
     <div class="config-card">
@@ -330,6 +480,17 @@ header {
         <input class="form-input" id="new-cat-color" type="color" value="#2b4590" style="width:50px;padding:4px;cursor:pointer">
         <button class="btn" onclick="addCategory()">+ Añadir</button>
       </div>
+    </div>
+
+    <div class="config-card">
+      <h3>✦ Anthropic API Key</h3>
+      <p style="font-size:12px;color:var(--text-dim);margin-bottom:12px">Se guarda solo en este navegador. Nunca se sube a ningún servidor.</p>
+      <div style="display:flex;gap:8px;align-items:center">
+        <input class="form-input" type="password" id="api-key-input" placeholder="sk-ant-..." style="flex:1">
+        <button class="btn primary" onclick="saveApiKey()">Guardar</button>
+        <button class="btn danger" onclick="clearApiKey()">Borrar</button>
+      </div>
+      <div id="api-key-status" style="margin-top:8px;font-size:12px;font-family:'IBM Plex Mono',monospace;color:var(--text-dim)"></div>
     </div>
   </div>
 
@@ -651,12 +812,12 @@ function renderExpenses() {
       const balance = cumBudget - cumSpent;
       const cat = state.categories.find(c => c.id === e.cat) || { name: e.cat, color: '#888' };
       rows.push(`<tr>
-        <td>${formatDate(e.date)}</td>
-        <td>${e.desc || '—'}</td>
-        <td><span class="cat-badge" style="background:${cat.color}22;color:${cat.color}">${cat.name}</span></td>
-        <td style="text-align:right" class="amount-neg">${fmt(e.amount)}</td>
-        <td style="text-align:right;color:var(--text-dim)">${fmt(cumBudget)}</td>
-        <td style="text-align:right" class="${balance >= 0 ? 'amount-pos' : 'amount-neg'}">${fmt(balance)}</td>
+        <td data-label="Fecha">${formatDate(e.date)}</td>
+        <td data-label="Descripción">${e.desc || '—'}</td>
+        <td data-label="Categoría"><span class="cat-badge" style="background:${cat.color}22;color:${cat.color}">${cat.name}</span></td>
+        <td data-label="Gasto" style="text-align:right" class="amount-neg">${fmt(e.amount)}</td>
+        <td data-label="Budget" style="text-align:right;color:var(--text-dim)">${fmt(cumBudget)}</td>
+        <td data-label="Saldo" style="text-align:right" class="${balance >= 0 ? 'amount-pos' : 'amount-neg'}">${fmt(balance)}</td>
         <td><button class="btn sm danger" onclick="deleteExpense('${e.id}')">✕</button></td>
       </tr>`);
     });
@@ -710,6 +871,8 @@ function renderConfig() {
       <button onclick="removeCategory(${i})" style="background:none;border:none;cursor:pointer;color:${cat.color};font-size:12px;padding:0 0 0 4px">✕</button>
     </div>`
   ).join('');
+
+  updateApiKeyStatus();
 }
 
 // ===================== ACTIONS =====================
@@ -867,7 +1030,141 @@ function saveEditFixed() {
   renderDashboard();
 }
 
-// ===================== FIREBASE =====================
+// ===================== API KEY =====================
+function getApiKey() {
+  return localStorage.getItem('anthropic-api-key') || '';
+}
+
+function saveApiKey() {
+  const key = document.getElementById('api-key-input').value.trim();
+  if (!key.startsWith('sk-ant-')) { alert('La key debe empezar por sk-ant-'); return; }
+  localStorage.setItem('anthropic-api-key', key);
+  document.getElementById('api-key-input').value = '';
+  updateApiKeyStatus();
+}
+
+function clearApiKey() {
+  if (!confirm('¿Borrar la API key guardada?')) return;
+  localStorage.removeItem('anthropic-api-key');
+  updateApiKeyStatus();
+}
+
+function updateApiKeyStatus() {
+  const key = getApiKey();
+  const el = document.getElementById('api-key-status');
+  if (!el) return;
+  el.textContent = key ? `✓ Key guardada (${key.slice(0,12)}...)` : 'Sin key configurada';
+  el.style.color = key ? 'var(--green)' : 'var(--text-muted)';
+}
+
+// ===================== AI ANALYSIS =====================
+async function runAnalysis() {
+  const key = getApiKey();
+
+  // Show no-key state if missing
+  if (!key) {
+    document.getElementById('analysis-no-key').style.display = 'block';
+    document.getElementById('analysis-result').style.display = 'none';
+    document.getElementById('analysis-error').style.display = 'none';
+    return;
+  }
+
+  const expenses = monthExpenses();
+  if (expenses.length === 0) { alert('No hay gastos registrados este mes.'); return; }
+
+  // Show loading
+  document.getElementById('analysis-no-key').style.display = 'none';
+  document.getElementById('analysis-loading').style.display = 'block';
+  document.getElementById('analysis-result').style.display = 'none';
+  document.getElementById('analysis-error').style.display = 'none';
+  document.getElementById('analysis-btn').disabled = true;
+
+  const [y, m] = state.currentMonth.split('-').map(Number);
+  const months = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+  const monthName = `${months[m-1]} ${y}`;
+
+  // Build context
+  const budget = monthlyBudget();
+  const spent = totalSpent();
+  const dailyB = dailyBudget();
+  const bycat = spentByCategory();
+
+  const catBreakdown = Object.entries(bycat).map(([catId, amount]) => {
+    const cat = state.categories.find(c => c.id === catId) || { name: catId };
+    return `- ${cat.name}: ${amount.toFixed(2)}€ (${(amount/spent*100).toFixed(1)}%)`;
+  }).join('\n');
+
+  const expenseList = expenses.map(e => {
+    const cat = state.categories.find(c => c.id === e.cat) || { name: e.cat };
+    return `${e.date} | ${e.desc || 'Sin descripción'} | ${cat.name} | ${e.amount.toFixed(2)}€`;
+  }).join('\n');
+
+  const prompt = `Eres un asistente de finanzas personales. Analiza los gastos de ${monthName} y proporciona un análisis claro, práctico y en español.
+
+CONTEXTO FINANCIERO:
+- Ingresos netos mensuales: ${totalIncome().toFixed(2)}€
+- Gastos fijos: ${totalFixed().toFixed(2)}€
+- Presupuesto disponible (variable): ${budget.toFixed(2)}€
+- Presupuesto diario: ${dailyB.toFixed(2)}€
+
+RESUMEN DEL MES:
+- Total gastado: ${spent.toFixed(2)}€
+- Diferencia vs presupuesto: ${(budget - spent).toFixed(2)}€ (${spent > budget ? 'por encima' : 'por debajo'})
+
+DESGLOSE POR CATEGORÍA:
+${catBreakdown}
+
+LISTADO DE GASTOS (fecha | descripción | categoría | importe):
+${expenseList}
+
+Por favor proporciona:
+1. Un resumen ejecutivo del mes (2-3 frases)
+2. Patrones destacables que observes
+3. Categorías donde el gasto es alto o inusual
+4. 2-3 recomendaciones concretas y accionables
+5. Una valoración general del mes (positiva/negativa/neutra y por qué)
+
+Sé directo y concreto. Evita generalidades. Usa los datos reales para fundamentar cada observación.`;
+
+  try {
+    const response = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': key,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        messages: [{ role: 'user', content: prompt }]
+      })
+    });
+
+    if (!response.ok) {
+      const err = await response.json();
+      throw new Error(err.error?.message || `Error ${response.status}`);
+    }
+
+    const data = await response.json();
+    const text = data.content?.map(b => b.text || '').join('') || 'Sin respuesta.';
+    const tokens = data.usage?.input_tokens + data.usage?.output_tokens || 0;
+
+    document.getElementById('analysis-loading').style.display = 'none';
+    document.getElementById('analysis-result').style.display = 'block';
+    document.getElementById('analysis-month-label').textContent = `Análisis de ${monthName}`;
+    document.getElementById('analysis-content').textContent = text;
+    document.getElementById('analysis-meta').textContent = `Generado con Claude · ${tokens} tokens · ~${(tokens * 0.000003).toFixed(4)}€`;
+
+  } catch(e) {
+    document.getElementById('analysis-loading').style.display = 'none';
+    document.getElementById('analysis-error').style.display = 'block';
+    document.getElementById('analysis-error').textContent = `Error: ${e.message}. Comprueba que la API key es correcta.`;
+  } finally {
+    document.getElementById('analysis-btn').disabled = false;
+  }
+}
 function setSyncStatus(status, label) {
   const dot = document.getElementById('sync-dot');
   const lbl = document.getElementById('sync-label');
