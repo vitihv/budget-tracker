@@ -496,10 +496,11 @@ header {
 
 </div>
 
-<!-- MODAL: Add Expense -->
+<!-- MODAL: Add/Edit Expense -->
 <div class="modal-overlay" id="expense-modal">
   <div class="modal">
-    <h3>Nuevo gasto</h3>
+    <h3 id="expense-modal-title">Nuevo gasto</h3>
+    <input type="hidden" id="exp-id">
     <div class="form-row">
       <div class="form-group">
         <label class="form-label">Fecha</label>
@@ -818,7 +819,7 @@ function renderExpenses() {
         <td data-label="Gasto" style="text-align:right" class="amount-neg">${fmt(e.amount)}</td>
         <td data-label="Budget" style="text-align:right;color:var(--text-dim)">${fmt(cumBudget)}</td>
         <td data-label="Saldo" style="text-align:right" class="${balance >= 0 ? 'amount-pos' : 'amount-neg'}">${fmt(balance)}</td>
-        <td><button class="btn sm danger" onclick="deleteExpense('${e.id}')">✕</button></td>
+        <td><button class="btn sm" onclick="editExpense('${e.id}')" style="margin-right:4px">✏️</button><button class="btn sm danger" onclick="deleteExpense('${e.id}')">✕</button></td>
       </tr>`);
     });
   }
@@ -891,6 +892,8 @@ function showTab(tab) {
 }
 
 function openAddExpense() {
+  document.getElementById('expense-modal-title').textContent = 'Nuevo gasto';
+  document.getElementById('exp-id').value = '';
   document.getElementById('exp-date').value = todayStr();
   document.getElementById('exp-amount').value = '';
   document.getElementById('exp-desc').value = '';
@@ -899,9 +902,23 @@ function openAddExpense() {
   document.getElementById('expense-modal').classList.add('open');
 }
 
+function editExpense(id) {
+  const expense = Object.values(state.expenses).flat().find(e => e.id === id);
+  if (!expense) return;
+  document.getElementById('expense-modal-title').textContent = 'Editar gasto';
+  document.getElementById('exp-id').value = id;
+  document.getElementById('exp-date').value = expense.date;
+  document.getElementById('exp-amount').value = expense.amount;
+  document.getElementById('exp-desc').value = expense.desc || '';
+  const catSel = document.getElementById('exp-cat');
+  catSel.innerHTML = state.categories.map(c => `<option value="${c.id}" ${c.id === expense.cat ? 'selected' : ''}>${c.name}</option>`).join('');
+  document.getElementById('expense-modal').classList.add('open');
+}
+
 function closeExpenseModal() { document.getElementById('expense-modal').classList.remove('open'); }
 
 function saveExpense() {
+  const editId = document.getElementById('exp-id').value;
   const date = document.getElementById('exp-date').value;
   const amount = parseFloat(document.getElementById('exp-amount').value);
   const desc = document.getElementById('exp-desc').value.trim();
@@ -910,8 +927,27 @@ function saveExpense() {
   if (!date || isNaN(amount) || amount <= 0) { alert('Introduce fecha e importe válidos.'); return; }
 
   const month = date.substring(0, 7);
-  if (!state.expenses[month]) state.expenses[month] = [];
-  state.expenses[month].push({ id: uid(), date, amount, desc, cat });
+
+  if (editId) {
+    // Edit mode — find and update across all months
+    Object.keys(state.expenses).forEach(m => {
+      const idx = state.expenses[m].findIndex(e => e.id === editId);
+      if (idx !== -1) {
+        if (m === month) {
+          state.expenses[m][idx] = { ...state.expenses[m][idx], date, amount, desc, cat };
+        } else {
+          // Date changed to different month — move it
+          state.expenses[m].splice(idx, 1);
+          if (!state.expenses[month]) state.expenses[month] = [];
+          state.expenses[month].push({ id: editId, date, amount, desc, cat });
+        }
+      }
+    });
+  } else {
+    // Add mode
+    if (!state.expenses[month]) state.expenses[month] = [];
+    state.expenses[month].push({ id: uid(), date, amount, desc, cat });
+  }
 
   saveState();
   closeExpenseModal();
